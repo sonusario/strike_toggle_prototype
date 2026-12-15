@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check and Strike</title>
+<meta name="description" content="A checklist where marking an item done and striking it out are two separate toggles.">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#f6f5f2; --card:#ffffff; --ink:#1d1d1f; --muted:#6e6e74; --line:#e3e1dc;
+  --accent:#2f7d5b; --strike:#b5452f; --focus:#3b6fd8;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#141416; --card:#1e1e21; --ink:#ececef; --muted:#8d8d94; --line:#2e2e33;
+         --accent:#5cc196; --strike:#e2735c; --focus:#7aa2ff; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:32px 16px}
+main{max-width:560px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+ul{list-style:none;margin:0;padding:0}
+#list li{display:flex;gap:14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+#list li:last-child{border-bottom:0}
+.empty{padding:16px;color:var(--muted);margin:0}
+.controls{display:flex;flex-direction:column;gap:6px;align-items:center;flex:none}
+
+/* checkbox */
+.chk{appearance:none;-webkit-appearance:none;margin:0;width:22px;height:22px;border:2px solid var(--muted);
+  border-radius:5px;display:grid;place-content:center;cursor:pointer;background:transparent}
+.chk::after{content:"";width:6px;height:11px;border:solid var(--card);border-width:0 2.5px 2.5px 0;
+  transform:rotate(45deg) translate(-1px,-1px);opacity:0}
+.chk:checked{background:var(--accent);border-color:var(--accent)}
+.chk:checked::after{opacity:1}
+
+/* strike toggle */
+.stk{width:22px;height:14px;border:2px solid var(--muted);border-radius:4px;background:transparent;
+  padding:0;cursor:pointer;position:relative}
+.stk::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:2px;margin-top:-1px;
+  background:var(--muted);opacity:.45}
+.stk[aria-pressed="true"]{border-color:var(--strike);background:var(--strike)}
+.stk[aria-pressed="true"]::after{background:var(--card);opacity:1}
+
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+.text{flex:1;min-width:0}
+.label{display:block;overflow-wrap:anywhere}
+.state{font-size:.82rem;color:var(--muted)}
+li.done .label{color:var(--muted)}
+li.struck .label{text-decoration:line-through;text-decoration-color:var(--strike);text-decoration-thickness:2px}
+li.done .state{color:var(--accent)}
+li.struck .state{color:var(--strike)}
+.rm{flex:none;background:none;border:0;padding:6px 4px;color:var(--muted);font:inherit;font-size:.82rem;cursor:pointer;border-radius:6px}
+.rm:hover{color:var(--ink);text-decoration:underline}
+
+.add{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.add input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;
+  background:var(--bg);color:var(--ink);font:inherit}
+.add button{padding:9px 14px;border:0;border-radius:8px;background:var(--ink);color:var(--card);font:inherit;cursor:pointer}
+
+.tally{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 0;padding:0}
+.tally div{padding:4px 8px;text-align:center;border-left:1px solid var(--line)}
+.tally div:first-child{border-left:0}
+.tally dd{margin:0;font-size:1.3rem;font-weight:600;font-variant-numeric:tabular-nums}
+.tally dt{font-size:.8rem;color:var(--muted)}
+.legend{margin-top:16px;color:var(--muted);font-size:.85rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){
+  .tally{grid-template-columns:repeat(2,1fr);row-gap:12px}
+  .tally div:nth-child(3){border-left:0}
+}
+
+footer{max-width:560px;margin:28px auto 0;display:flex;justify-content:flex-end}
+.about-btn{background:none;border:0;padding:4px 2px;color:var(--muted);font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.about-btn:hover{color:var(--ink)}
+#aboutDlg{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px 20px;
+  width:min(520px,calc(100vw - 32px));max-height:min(80vh,640px)}
+#aboutDlg::backdrop{background:rgb(0 0 0 / .45)}
+#aboutDlg h2{margin:0 0 8px;font-size:1.1rem}
+#aboutDlg h3{margin:16px 0 6px;font-size:.95rem}
+#aboutDlg p{margin:6px 0;color:var(--muted);font-size:.92rem}
+#aboutDlg a{color:var(--focus)}
+.b{padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:.9rem;cursor:pointer}
+.b.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.b:disabled{opacity:.6;cursor:default}
+.upd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+#updMsg{color:var(--muted);font-size:.85rem}
+.about-log{font-size:.85rem}
+.about-log li{margin:0 0 5px}
+.about-log time{color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}
+.dlg-row{display:flex;justify-content:flex-end;margin-top:14px}
+.update-bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px 8px 14px;font-size:.9rem;
+  box-shadow:0 4px 18px rgb(0 0 0 / .15);max-width:calc(100vw - 24px)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Check and Strike</h1>
+  <p class="sub">The box marks an item done. The bar underneath strikes it out. Each works on its own.</p>
+
+  <div class="card">
+    <ul id="list" aria-label="Items"></ul>
+    <form class="add" id="addForm">
+      <label for="newItem" class="sr">New item</label>
+      <input id="newItem" placeholder="Add an item" autocomplete="off" enterkeyhint="done">
+      <button type="submit">Add</button>
+    </form>
+  </div>
+
+  <dl class="tally" aria-label="Summary">
+    <div><dt>Open</dt><dd id="tOpen">0</dd></div>
+    <div><dt>Dropped</dt><dd id="tDropped">0</dd></div>
+    <div><dt>Done, not counted</dt><dd id="tBoth">0</dd></div>
+    <div><dt>Done</dt><dd id="tDone">0</dd></div>
+  </dl>
+
+  <p class="legend">Keyboard: Tab to a control, then Space to toggle it. Screen readers hear each change and the item's new state.</p>
+  <div id="live" class="sr" aria-live="polite"></div>
+</main>
+<footer><button class="about-btn" id="aboutBtn" type="button">About</button></footer>
+
+<dialog id="aboutDlg" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">About Check and Strike</h2>
+  <p>A small checklist that keeps two things apart: whether an item is done, and whether it is struck out. Something can be done and still struck, for a fix that was later reverted. Your list is kept in this browser only.</p>
+  <p><a href="https://github.com/sonusario/strike_toggle_prototype" target="_blank" rel="noopener">Source on GitHub</a> · <a href="https://sonusario.github.io/">More projects</a> · Version <span id="buildNo"></span></p>
+  <div class="upd-row"><button class="b" id="updCheck" type="button">Check for update</button><button class="b" id="updReload" type="button" title="Fetch the latest files and reload">Reload</button><span id="updMsg" role="status"></span></div>
+  <h3>Changes</h3>
+  <ul class="about-log" id="aboutLog"><li>Loading changes…</li></ul>
+  <div class="upd-row"><button class="b" id="sampleBtn" type="button">Start over with the sample list</button></div>
+  <div class="dlg-row"><button class="b" id="aboutClose" type="button">Close</button></div>
+</dialog>
+
+<script>
+'use strict';
+// The list. Kept in localStorage under an app-prefixed key, since every app
+// on this site shares one origin.
+const STORE = 'strike-toggle-items';
+const SAMPLE = [
+  {text:"Draft the spec", done:true, struck:false},
+  {text:"Book the venue", done:false, struck:true},
+  {text:"Ship the hotfix (later reverted)", done:true, struck:true},
+  {text:"Review pull requests", done:false, struck:false},
+];
+function load(){
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE));
+    if (Array.isArray(v)) return v.filter(x => x && typeof x.text === 'string')
+      .map(x => ({text:x.text, done:!!x.done, struck:!!x.struck}));
+  } catch (e) {}
+  return SAMPLE.map(x => ({...x}));
+}
+let items = load();
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(items)); } catch (e) {} }
+
+const $ = id => document.getElementById(id);
+const list = $('list'), live = $('live');
+
+function stateName(it){
+  if(it.done && it.struck) return "Done, not counted";
+  if(it.done) return "Done";
+  if(it.struck) return "Dropped";
+  return "Open";
+}
+
+function render(focusSel){
+  list.replaceChildren();
+  if (!items.length) {
+    const p = document.createElement('li');
+    p.className = 'empty'; p.textContent = 'Nothing here yet. Add an item below.';
+    list.append(p);
+  }
+  items.forEach((it,i)=>{
+    const li = document.createElement('li');
+    li.className = (it.done?'done ':'') + (it.struck?'struck':'');
+
+    const controls = document.createElement('div');
+    controls.className = 'controls';
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox'; chk.className = 'chk'; chk.checked = it.done;
+    chk.setAttribute('aria-label', 'Done: ' + it.text);
+    chk.addEventListener('change', ()=>{
+      it.done = chk.checked;
+      announce(it, it.done ? 'marked done' : 'marked not done');
+      update(li, it);
+    });
+
+    const stk = document.createElement('button');
+    stk.type = 'button'; stk.className = 'stk';
+    stk.setAttribute('aria-pressed', String(it.struck));
+    stk.setAttribute('aria-label', 'Struck through: ' + it.text);
+    stk.title = 'Strike through';
+    stk.addEventListener('click', ()=>{
+      it.struck = !it.struck;
+      stk.setAttribute('aria-pressed', String(it.struck));
+      announce(it, it.struck ? 'struck through' : 'strike removed');
+      update(li, it);
+    });
+
+    controls.append(chk, stk);
+
+    const text = document.createElement('div');
+    text.className = 'text';
+    const label = document.createElement('span'); label.className = 'label'; label.textContent = it.text;
+    const state = document.createElement('span'); state.className = 'state'; state.textContent = stateName(it);
+    text.append(label, state);
+
+    const rm = document.createElement('button');
+    rm.type = 'button'; rm.className = 'rm'; rm.textContent = 'Remove';
+    rm.setAttribute('aria-label', 'Remove ' + it.text);
+    rm.addEventListener('click', ()=>{
+      items.splice(i, 1);
+      live.textContent = it.text + ' removed.';
+      save();
+      render();
+      // Keep keyboard focus nearby instead of dropping it on the page.
+      const rms = list.querySelectorAll('.rm');
+      (rms[Math.min(i, rms.length - 1)] || $('newItem')).focus();
+    });
+
+    li.append(controls, text, rm);
+    list.append(li);
+  });
+  tally();
+}
+
+function update(li, it){
+  li.classList.toggle('done', it.done);
+  li.classList.toggle('struck', it.struck);
+  li.querySelector('.state').textContent = stateName(it);
+  save();
+  tally();
+}
+
+function announce(it, change){
+  live.textContent = it.text + ' ' + change + '. Now: ' + stateName(it) + '.';
+}
+
+function tally(){
+  const c = {Open:0, Done:0, Dropped:0, "Done, not counted":0};
+  items.forEach(it=>c[stateName(it)]++);
+  $('tOpen').textContent = c.Open; $('tDone').textContent = c.Done;
+  $('tDropped').textContent = c.Dropped; $('tBoth').textContent = c["Done, not counted"];
+}
+
+$('addForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const input = $('newItem');
+  const v = input.value.trim();
+  if(!v) return;
+  items.push({text:v, done:false, struck:false});
+  input.value = '';
+  save();
+  render();
+  live.textContent = v + ' added.';
+});
+
+// Another tab of this app changed the list.
+window.addEventListener('storage', e => { if (e.key === STORE) { items = load(); render(); } });
+
+render();
+</script>
+
+<script>
+'use strict';
+// App shell: About panel, update buttons and offline support.
+(() => {
+const APP_BUILD = '1.0 (2026.12.15)';
+const REPO = 'sonusario/strike_toggle_prototype';
+const $ = id => document.getElementById(id);
+const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (k === 'onclick') e.onclick = v; else e.setAttribute(k, v); } e.append(...kids); return e; };
+
+// About, with the change log read live from the repository's main branch.
+// It follows first parents from the tip so each merged PR is one line.
+let logLoaded = false;
+function openAbout() {
+  $('aboutDlg').showModal();
+  if (logLoaded) return;
+  logLoaded = true;
+  fetch(`https://api.github.com/repos/${REPO}/commits?sha=main&per_page=100`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(commits => {
+      const bySha = new Map(commits.map(c => [c.sha, c]));
+      const items = [];
+      for (let c = commits[0]; c; c = c.parents[0] && bySha.get(c.parents[0].sha)) {
+        const lines = c.commit.message.split('\n');
+        const merged = /^Merge pull request #\d+/.test(lines[0]);
+        const text = (merged && lines.slice(1).find(l => l.trim())) || lines[0];
+        items.push(el('li', {}, el('time', {}, c.commit.committer.date.slice(0, 10)), el('a', { href: c.html_url, target: '_blank', rel: 'noopener' }, text.trim())));
+      }
+      $('aboutLog').replaceChildren(...items);
+    })
+    .catch(() => {
+      logLoaded = false;
+      $('aboutLog').replaceChildren(el('li', {}, "Couldn't load the change log. ",
+        el('a', { href: `https://github.com/${REPO}/commits/main`, target: '_blank', rel: 'noopener' }, 'See the history on GitHub.')));
+    });
+}
+$('aboutBtn').addEventListener('click', openAbout);
+$('aboutClose').addEventListener('click', () => $('aboutDlg').close());
+$('aboutDlg').addEventListener('click', e => { if (e.target === $('aboutDlg')) $('aboutDlg').close(); });
+$('buildNo').textContent = APP_BUILD;
+
+// Reset to the sample list. Asks once inline instead of a browser dialog.
+$('sampleBtn').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Replace my list with the sample?'; b.classList.add('pri'); return; }
+  try { localStorage.removeItem('strike-toggle-items'); } catch (err) {}
+  location.reload();
+});
+$('aboutDlg').addEventListener('close', () => {
+  const b = $('sampleBtn'); delete b.dataset.sure; b.textContent = 'Start over with the sample list'; b.classList.remove('pri');
+});
+
+// ---------- Check for update and Reload (About panel) ----------
+// The saved offline copy can lag behind the site, so these two buttons ask
+// the site itself. "Check for update" compares the live copy with the one
+// running now. "Reload" fetches this app's files fresh (keeping them for
+// offline use), lets a new service worker take over, then reloads. Offline,
+// both say so and leave the working copy alone.
+function wireUpdateButtons(o) {
+  const { check, reload, msg } = o;
+  if (!check || !reload || !msg) return;
+  const page = location.href.split('#')[0];
+  const web = /^https?:$/.test(location.protocol);
+  const sw = web && 'serviceWorker' in navigator && window.isSecureContext;
+  const say = t => { msg.textContent = t; };
+  const reg = () => sw ? navigator.serviceWorker.getRegistration().catch(() => null) : Promise.resolve(null);
+  const offer = on => { if (o.hot) reload.classList.toggle(o.hot, on); reload.textContent = on ? 'Reload to update' : 'Reload'; };
+  check.addEventListener('click', async () => {
+    if (!web) { say('Opened from a file: Reload picks up any changes.'); return; }
+    check.disabled = true; say('Checking…');
+    try {
+      const r = await reg();
+      if (r) await r.update().catch(() => {});
+      const res = await fetch(page, { cache: 'reload' });
+      if (!res.ok) throw new Error(res.status);
+      let newer = !!(r && (r.installing || r.waiting)), name = '';
+      const m = o.buildRe.exec(await res.text());
+      if (m) { name = m[1]; newer = newer || m[1] !== o.build; }
+      if (newer) { say((name ? `Version ${name}` : 'A newer version') + ' is ready. Reload to start using it.'); offer(true); }
+      else { say(`Up to date · version ${o.build}.`); offer(false); }
+    } catch (e) {
+      say("Couldn't reach the site. Try again when online.");
+    }
+    check.disabled = false;
+  });
+  reload.addEventListener('click', async () => {
+    if (!web) { location.reload(); return; }
+    reload.disabled = check.disabled = true; say('Fetching the latest copy…');
+    try {
+      const res = await fetch(page, { cache: 'reload' });
+      if (!res.ok) throw new Error(res.status);
+      const r = await reg();
+      if (r) {
+        await r.update().catch(() => {});
+        const next = r.installing || r.waiting;
+        if (next) await new Promise(done => {
+          navigator.serviceWorker.addEventListener('controllerchange', done, { once: true });
+          next.addEventListener('statechange', () => { if (next.state === 'activated') done(); });
+          setTimeout(done, 8000);
+        });
+      }
+      // Refresh every file this app keeps offline (only this app's caches:
+      // every app on this site shares one Cache Storage).
+      if (o.cachePrefix && 'caches' in window) {
+        for (const n of (await caches.keys()).filter(k => k.startsWith(o.cachePrefix))) {
+          const c = await caches.open(n), keys = await c.keys();
+          const fresh = await Promise.all(keys.map(k => fetch(k.url, { cache: 'reload' }).catch(() => null)));
+          await Promise.all(keys.map((k, i) => fresh[i] && fresh[i].ok ? c.put(k, fresh[i]) : null));
+        }
+      }
+      say('Reloading…');
+      location.reload();
+    } catch (e) {
+      say("Couldn't reach the site, so nothing changed. Try again when online.");
+      reload.disabled = check.disabled = false;
+    }
+  });
+}
+wireUpdateButtons({ check: $('updCheck'), reload: $('updReload'), msg: $('updMsg'), hot: 'pri', cachePrefix: 'strike-toggle-', build: APP_BUILD, buildRe: /APP_BUILD = ['"]([^'"]*)['"]/ });
+
+// Offline support. The service worker serves the cached copy first and tells
+// the page when a newer version has arrived.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (!e.data || e.data.type !== 'update-ready' || !e.data.build || e.data.build === APP_BUILD) return;
+    if (document.querySelector('.update-bar')) return;
+    document.body.append(el('div', { class: 'update-bar', role: 'status' }, 'A newer version is ready.',
+      el('button', { class: 'b pri', type: 'button', onclick: () => location.reload() }, 'Reload')));
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+})();
+</script>
+</body>
+</html>
